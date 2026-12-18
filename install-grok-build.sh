@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 
 # Grok Build TUI(Terminal UI) & Global Agentic Environment Bootstrap Script
-lastchange="26-12-17 v004 shared with claude @install-grok-build.sh"
+lastchange="26-12-17 v006 agent skills @install-grok-build.sh"
 echo "$lastchange"
 
 # After November 30, 2026 GrokBuild TUI + Cursor desktop = Grok Build.
@@ -54,6 +54,9 @@ link() {
 
 info "--- Step 0: Running pre-flight checks..."
 
+# if "${THIS_SCRIPT_NAME}" exits:
+# git clone "https://github.com/wilsonmar/mac-setup/blob/main/${THIS_SCRIPT_NAME}"
+
 OS_NAME="$(uname -s)"
 ARCH_NAME="$(uname -m)"
 
@@ -79,9 +82,6 @@ ok "System check passed ($OS_NAME / $ARCH_NAME, sufficient disk space)."
 
 # --- Step 1: Create Multi-framework Directory Paths & Structure ------------------------------
 
-# if "${THIS_SCRIPT_NAME}" exits:
-# git clone "https://github.com/wilsonmar/mac-setup/blob/main/${THIS_SCRIPT_NAME}"
-
 head "--- Within your OS root folder:"
 info "TODO: .env # to define secrets as variables"
 
@@ -90,39 +90,77 @@ SHARED_SKILLS_DIR="$HOME/.agents/skills"
 export SHARED_SKILLS_DIR
 mkdir -p "$SHARED_SKILLS_DIR"
     # (code-review, tdd-workflow, security-audit, git-pr-flow, root-cause-debug)
-info "$SHARED_SKILLS_DIR = SHARED_SKILLS_DIR # read by BOTH Grok Build TUI and Agents Window desktop app."
-info "$SHARED_SKILLS_DIR = SHARED_SKILLS_DIR # contains files symlinked to ~/.claude/skills/"
+info "$SHARED_SKILLS_DIR = SHARED_SKILLS_DIR # Cross-tool, canonical skill library (Grok, Codex, Gemini CLI, OpenClaw, Hermes Agent, Antigravity) Downloaded below."
 
-info "$HOME/.claude/CLAUDE.md = ??? # Global: personal preferences (for every project) ~15 lines"
+CLAUDE_GLOBAL_PATH="$HOME/.claude/CLAUDE.md"
+export CLAUDE_GLOBAL_PATH
+info "$(link "file://$CLAUDE_GLOBAL_PATH" "$CLAUDE_GLOBAL_PATH") = CLAUDE_GLOBAL_PATH #  Global: personal preferences (for all projects) ~15 lines"
 
-info "$HOME/.claude.json = ??? # personal MCP servers instead of ~/.grok/config.toml"
+if [ ! -f "$CLAUDE_GLOBAL_PATH" ]; then  # "$HOME/.claude/CLAUDE.md" exists:
+   info "$CLAUDE_GLOBAL_PATH download ..."
+   # A single CLAUDE.md file to improve Claude Code behavior from Andrej Karpathy and Garry Tan. 
+   # at https://github.com/jbarbier/CLAUDE.md/blob/main/CLAUDE.md 2026-12-17
+      #  Drop-in for Claude Code, Codex, Cursor, Gemini.
+   # based on https://github.com/search?q=.claude%2FCLAUDE.md&type=repositories
+   curl -o "$CLAUDE_GLOBAL_PATH" https://raw.githubusercontent.com/jbarbier/CLAUDE.md/refs/heads/main/CLAUDE.md
+   # in a repo that also has sample tests & evals.
+fi
+echo "            $(ls -alT $CLAUDE_GLOBAL_PATH)"
 
-info "$HOME/.claude/skills/ # symlinked from ~/.agents/skills and ~/.grok/skills to it."
+CLAUDE_JSON_PATH="$HOME/.claude.json"
+export CLAUDE_JSON_PATH
+info "$(link "file://$CLAUDE_JSON_PATH" "$CLAUDE_JSON_PATH") = CLAUDE_JSON_PATH # personal MCP servers (replacing ~/.grok/config.toml)"
+if [ -f "$CLAUDE_JSON_PATH" ]; then  # exists:
+   echo "            $(ls -alT $CLAUDE_JSON_PATH)"
+fi
+
+CLAUDE_SKILLS_PATH="$HOME/.claude/skills/"
+export CLAUDE_SKILLS_PATH
+mkdir -p "$CLAUDE_SKILLS_PATH"
+info "$CLAUDE_SKILLS_PATH = CLAUDE_SKILLS_PATH # Claude Code's native personal global skills folder."
+# automatically loaded by Claude at session start.
+#if [ -d "$CLAUDE_SKILLS_PATH" ]; then  # exists:
+#   echo "            $(ls $CLAUDE_SKILLS_PATH)"
+#fi
 
 GROK_HOME="${GROK_HOME:-$HOME/.grok}"
 export GROK_HOME
 info "$GROK_HOME = GROK_HOME "
 
-info "$HOME/CLAUDE.local.md = ???  # Local Claude personal overrides (gitignored) ~10 lines"
+GROK_TOML_PATH="$GROK_HOME/config.toml"
+info "$(link "file://$GROK_TOML_PATH" "$GROK_TOML_PATH") = GROK_TOML_PATH #  ???"
+if [ -f "$GROK_TOML_PATH" ]; then  # exists:
+   echo "            $(ls -alT $GROK_TOML_PATH)"
+fi
+GROK_RULES_DIR="$GROK_HOME/rules"
+export GROK_RULES_DIR
+mkdir -p "$GROK_RULES_DIR"
+info "$GROK_RULES_DIR = GROK_RULES_DIR # contains shared rules files (downloaded below)"
 
-CONFIG_FILE="$GROK_HOME/config.toml"
-info "$GROK_HOME/config.toml = CONFIG_FILE "
-
-GROK_SKILLS_PATH="$HOME/.grok/skills"
-mkdir -p "$GROK_HOME/skills"
-info "$GROK_SKILLS_PATH = GROK_SKILLS_PATH # contains files symlinked to ~/.claude/skills/"
+GROK_SKILLS_DIR="$$GROK_HOME/skills"
+export GROK_SKILLS_DIR
+mkdir -p "$GROK_SKILLS_DIR"
+info "$GROK_SKILLS_DIR = GROK_SKILLS_DIR # NOT USED - see $SHARED_SKILLS_DIR"
 
 # ~/.grok/AGENTS.md Claude ignores
-GLOBAL_AGENTS_TEMPLATE="$GROK_HOME/AGENTS.template.md"
-info "$GLOBAL_AGENTS_TEMPLATE = GLOBAL_AGENTS_TEMPLATE "
-
-info "$HOME/.local/bin/grok # Grok TUI app binary installed"
-
+GROK_AGENTS_TEMPLATE="$GROK_HOME/AGENTS.template.md"
+export GROK_AGENTS_TEMPLATE
+if [ -d "$GROK_AGENTS_TEMPLATE" ]; then  # exists:
+   info "$(link "file://$GROK_AGENTS_TEMPLATE" "$GROK_AGENTS_TEMPLATE") = GROK_AGENTS_TEMPLATE #  ???"
+   echo "            $(ls -alT $GROK_AGENTS_TEMPLATE)"
+fi
 # ~/.grok/skills/ and ~/.grok/rules/ are read by the Grok Build TUI.
 
 # Keep personal coding standards, git conventions, and environment rules in ~/.claude/CLAUDE.md.
 GROK_RULES_DIR="$GROK_HOME/rules"
 mkdir -p "$GROK_RULES_DIR" "$SHARED_SKILLS_DIR"
+
+CLAUDE_LOCAL_MD="$HOME/CLAUDE.local.md"
+export CLAUDE_LOCAL_MD
+if [ -d "$CLAUDE_LOCAL_MD" ]; then  # exists:
+   info "$(link "file://$CLAUDE_LOCAL_MD" "$CLAUDE_LOCAL_MD") = CLAUDE_LOCAL_MD # Local Claude personal overrides (gitignored) ~10 lines"
+   echo "            $(ls -alT $CLAUDE_LOCAL_MD)"
+fi
 
 head "--- Within pwd Git project folder (committed to Git):"
 PWD_PROJECT_FOLDER="$PWD"  # /github-wilsonmar/mac-setup"
@@ -201,7 +239,7 @@ fi
   # lrwxr-xr-x@ 1 johndoe  staff  10 Dec 16 06:54 /Users/johndoe/.grok/bin/grok -> agent-host
 
 
-# --- Step 3: Install Popular Developer Skills ---------------------------------
+# --- Step 5: Install Popular Developer Skills ---------------------------------
 
 install_skill() {
   local skill_name="$1"
@@ -220,7 +258,8 @@ install_skill() {
 }
 
 echo " "
-info "Populating high-utility custom Cross-Surface Agent Skills packages in $SHARED_SKILLS_DIR ..."
+info "Populating high-utility custom Cross-Surface Agent Skills packages in ..."
+info "$SHARED_SKILLS_DIR = SHARED_SKILLS_DIR # contains files symlinked to ~/.claude/skills/"
 info "(the shared global directory read by both the "
 info "Grok Build TUI (grok) and the Grok Build Agents Window desktop app —"
 info "without overwriting any existing skills:"
@@ -326,7 +365,7 @@ EOF
 
 
 
-# --- Step 4: Install Global Rules ---------------------------------------------
+# --- Step 6: Install Global Rules ---------------------------------------------
 
 install_rule() {
   local rule_name="$1"
@@ -372,25 +411,27 @@ install_rule "03-communication-style.md" <<'EOF'
 EOF
 
 
-# --- Step 5: Starter ~/.grok/config.toml & Global AGENTS.md Template ----------
+# --- Step 7: Starter ~/.grok/config.toml & Global AGENTS.md Template ----------
 
-if [ ! -f "$CONFIG_FILE" ]; then
-  cat > "$CONFIG_FILE" <<EOF
+echo "A Grok template is a Bot that another person built and packaged."
+
+if [ ! -f "$GROK_TOML_PATH" ]; then
+  cat > "$GROK_TOML_PATH" <<EOF
 # Grok Build CLI/TUI Configuration
 # Docs: https://docs.grok.com/build/overview
 
 [skills]
 paths = ["$SHARED_SKILLS_DIR"]
 EOF
-  ok "Created starter config at $CONFIG_FILE"
+  ok "Created starter config at $GROK_TOML_PATH"
 else
   echo " "
-  warn "$(link "file://$CONFIG_FILE" "$CONFIG_FILE") Config file already exists. Not overwritten."
+  warn "$(link "file://$GROK_TOML_PATH" "$GROK_TOML_PATH") Config file already exists. Not overwritten."
 fi
 
-GLOBAL_AGENTS_TEMPLATE="$GROK_HOME/AGENTS.template.md"
-if [ ! -f "$GLOBAL_AGENTS_TEMPLATE" ]; then
-  cat > "$GLOBAL_AGENTS_TEMPLATE" <<'EOF'
+GROK_AGENTS_TEMPLATE="$GROK_HOME/AGENTS.template.md"
+if [ ! -f "$GROK_AGENTS_TEMPLATE" ]; then
+  cat > "$GROK_AGENTS_TEMPLATE" <<'EOF'
 # Project Instructions (AGENTS.md)
 
 > Copy this file to the root of any repository as `AGENTS.md` to share rules across both Grok Build TUI and the Grok Build Agents Window.
@@ -403,9 +444,11 @@ if [ ! -f "$GLOBAL_AGENTS_TEMPLATE" ]; then
 - Follow existing module boundaries and naming conventions in this repo.
 - Keep functions small, typed, and covered by unit tests.
 EOF
-  ok "Created reusable repo template at $GLOBAL_AGENTS_TEMPLATE"
+  ok "Created reusable repo template at $GROK_AGENTS_TEMPLATE"
 fi
 
+
+# A routine is a workflow that a Bot does on its own.
 
 # --- Summary ------------------------------------------------------------------
 
@@ -422,7 +465,7 @@ Next steps after this install run:
   6. View project instruction files (rules and skills files active).
 
   7. View login policies by running <tt>grok inspect</tt>
-  8. launch grok to sign in via browser using
+  8. Grok bots run in Grok's cloud, so launch grok to sign in via browser using
      <tt>grok login --device-auth over SSH</tt> to Sign in to your SpaceXAI account.
   9. cd into a project directory and run: grok
   10. grok --experimental-memory based on https://www.datacamp.com/tutorial/grok-build-tutorial
@@ -440,4 +483,5 @@ Next steps after this install run:
   
   Grok Build natively ingests CLAUDE.md, existing skills, and MCP configurations, 
   to run both tools against the same repository with almost zero migration friction.
+
 EOF
