@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 
 # Grok Build TUI(Terminal UI) & Global Agentic Environment Bootstrap Script
-lastchange="26-12-17 v006 agent skills @install-grok-build.sh"
+lastchange="26-12-17 v007 which grok taking precedence @install-grok-build.sh"
 echo "$lastchange"
 
 # After November 30, 2026 GrokBuild TUI + Cursor desktop = Grok Build.
@@ -227,7 +227,7 @@ fi
 
 if ACTIVE_GROK="$(command -v grok 2>/dev/null)"; then
   # /Users/johndoe/.local/bin/grok
-  info "Active grok which: $ACTIVE_GROK"
+  info "Active which grok at: $ACTIVE_GROK"
   if [ "$ACTIVE_GROK" != "$GROK_BIN" ]; then
     warn "A different copy is taking precedence over $GROK_BIN"
     echo "        $(ls -alT $ACTIVE_GROK)"
@@ -237,6 +237,41 @@ else
 fi
 #echo "        $(ls -alT $GROK_BIN)"
   # lrwxr-xr-x@ 1 johndoe  staff  10 Dec 16 06:54 /Users/johndoe/.grok/bin/grok -> agent-host
+
+found=0
+
+while IFS= read -r -d '' grok_bin; do
+  found=1
+  grok_dir="$(dirname "$grok_bin")"
+
+  if [ -x "$grok_bin" ]; then
+    echo "[OK]   Executable found: $grok_bin"
+
+    # Use $HOME in the exported path if it lives inside your home directory
+    case "$grok_dir" in
+      "$HOME"/*) export_dir="\$HOME${grok_dir#"$HOME"}" ;;
+      *)         export_dir="$grok_dir" ;;
+    esac
+
+    case ":$PATH:" in
+      *":$grok_dir:"*)
+        echo "[INFO] Already in \$PATH: $grok_dir"
+        ;;
+      *)
+        echo "Add this line to ~/.zshrc:"
+        echo "  export PATH=\"$export_dir:\$PATH\""
+        ;;
+    esac
+  elif [ -e "$grok_bin" ]; then
+    echo "[WARN] Found but not executable: $grok_bin"
+    echo "       Fix with: chmod +x \"$grok_bin\""
+  fi
+done < <(find "$HOME" -path "*/.grok/bin/grok" -print0 2>/dev/null)
+
+if [ "$found" -eq 0 ]; then
+  echo "[ERR]  No .grok/bin/grok found under $HOME"
+  echo "       To search the whole disk, replace \"\$HOME\" with \"/\" (or use -x / to skip external drives)."
+fi
 
 
 # --- Step 5: Install Popular Developer Skills ---------------------------------
