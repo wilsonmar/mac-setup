@@ -4,7 +4,7 @@
 [[ -f "${HOME}/Library/Application Support/kiro-cli/shell/bash_profile.pre.bash" ]] && builtin source "${HOME}/Library/Application Support/kiro-cli/shell/bash_profile.pre.bash"
 
 # After changing ~/.bash_profile : cp ~/.bash_profile $HOME/github-wilsonmar/mac-setup/
-export LASTCHANGE="26-08-13 v056 +RUSTPATH @.bash_profile"
+export LASTCHANGE="26-12-16 v057 Grok @.bash_profile"
 
 echo "At ~/.bash_profile to ~/.local/bin"
 echo "$LASTCHANGE"
@@ -255,6 +255,11 @@ if [ -d "$HOME/.ssh" ]; then  # installed:
    [ -e "$HOME/.ssh/config" ] && complete -o "default" -o "nospace" -W "$(grep "^Host" ~/.ssh/config | grep -v "[?*]" | cut -d " " -f2- | tr ' ' '\n')" scp sftp ssh;
 fi
 
+if [ -d "$HOME/.grok/bin" ]; then  # installed, add to path:
+   # See https://github.com/wilsonmar/mac-setup/blob/main/install-grok-build.sh
+   export PATH="$HOME/.grok/bin:$PATH"
+   # (no tab completions)
+fi
 
 # Add tab completion for `defaults read|write NSGlobalDomain`
 # You could just use `-g` instead, but I like being explicit
