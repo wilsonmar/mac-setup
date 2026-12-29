@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 
-lastchange="26-12-28 v024 npm latest @mac_updates.sh"
+lastchange="26-12-28 v025 npm latest @mac_updates.sh"
 echo "$lastchange"
 # Daily Backup, Update MacOS, Apple Store Apps, Homebrew utilities.
 # MIT LICENSE by Wilson Mar.
@@ -246,7 +246,7 @@ fi
 
 ####
 
-echo -e "\n#### STAGE 16. Update NPM packages:"
+echo -e "\n#### STAGE 15. Update NPM packages:"
 if command -v npm >/dev/null 2>&1; then
   npm outdated -g --depth=0
      # Package                 Current  Wanted  Latest  Location                             Depended by
