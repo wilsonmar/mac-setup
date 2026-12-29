@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 
-lastchange="26-12-28 v008 get mac-setup.env vars @mac_updates.sh"
+lastchange="26-12-28 v021 report waits every 60 seconds instead of dots @mac_updates.sh"
 echo "$lastchange"
 # Daily Backup, Update MacOS, Apple Store Apps, Homebrew utilities.
 # MIT LICENSE by Wilson Mar.
@@ -16,10 +16,64 @@ echo "$lastchange"
 #### STAGE 0. Setup run conditions:
 set -u
 
+# POLICY: Add measurement of run time captured at the beginning and shown at the end of the run. 
+START_EPOCH=$(date +%s)
+WIFI_TURNED_OFF=0
+report_run_time() {
+  local status="$1" end_epoch elapsed
+  end_epoch=$(date +%s)
+  elapsed=$((end_epoch - START_EPOCH))
+  printf '\n#### RUN TIME: %02d:%02d:%02d (%d seconds), exit status %d\n' \
+    $((elapsed / 3600)) $((elapsed % 3600 / 60)) $((elapsed % 60)) "$elapsed" "$status"
+}
+on_exit() {
+  local status=$?
+  trap - EXIT
+  if [ "$WIFI_TURNED_OFF" = 1 ]; then
+    echo -e "\n#### Run ended before Wi-Fi was restored. Turning Wi-Fi $WIFI_IF back on."
+    networksetup -setairportpower "$WIFI_IF" on
+    WIFI_TURNED_OFF=0
+  fi
+  report_run_time "$status"
+}
+# POLICY: Show the run time even when the run is exited prematurely.
+trap on_exit EXIT
+trap 'exit 130' INT
+trap 'exit 143' TERM
+
 # Fallbacks, used only when ~/mac-setup.env is missing or does not set a variable:
 FALLBACK_WIFI_IF="en0"
 FALLBACK_TIME_MACHINE_EXT_DRIVE_NAME="Extreme SSD"
 FALLBACK_USB_EXT_DRIVE_NAME="wdc6tb"
+
+# Seconds to wait for an external drive to mount before giving up:
+MOUNT_TIMEOUT_SECS=600
+
+# Waits for /Volumes/$1 to mount, checking every 2 seconds. Returns 1 after MOUNT_TIMEOUT_SECS.
+wait_for_mount() {
+  local volume="$1" waited=0 listing previous=""
+  echo "Waiting up to ${MOUNT_TIMEOUT_SECS} seconds for $volume to mount (Ctrl-C to stop):"
+  until mount | grep -iq " on /Volumes/$volume "; do
+    if (( waited >= MOUNT_TIMEOUT_SECS )); then
+      echo "Timed out: $volume not mounted after ${MOUNT_TIMEOUT_SECS} seconds." >&2
+      echo "Contents of /Volumes right now (match the name exactly):" >&2
+      ls -1 /Volumes | sed 's/^/  /' >&2
+      return 1
+    fi
+    listing=$(ls -1 /Volumes | sed 's/^/  /')
+    if [ "$listing" != "$previous" ]; then
+      echo "/Volumes now contains:"
+      echo "$listing"
+      previous="$listing"
+    fi
+    if (( waited > 0 && waited % 60 == 0 )); then
+      echo "Still waiting for $volume: ${waited} of ${MOUNT_TIMEOUT_SECS} seconds."
+    fi
+    sleep 2
+    waited=$((waited + 2))
+  done
+  echo "$volume is mounted."
+}
 
 #### 
 
@@ -55,15 +109,16 @@ echo "WIFI_IF=$WIFI_IF, TIME_MACHINE_EXT_DRIVE_NAME=$TIME_MACHINE_EXT_DRIVE_NAME
 ####
 
 echo -e "\n#### STAGE 3. Ensure WiFi ${WIFI_IF} is NOT running to maybe disrupt files being backed up"
+WIFI_TURNED_OFF=1
 networksetup -setairportpower "$WIFI_IF" off
 sleep 5
 
 # echo -e "\n####  ? TODO: Use flock to stop apps running during backup:"
 
 echo -e "\n#### STAGE 4. Ensure USB drive $TIME_MACHINE_EXT_DRIVE_NAME is mounted for Time Machine Backup:"
-# Wait if external drive for backup is not plugged in:
-diskutil info "/Volumes/$TIME_MACHINE_EXT_DRIVE_NAME" >/dev/null 2>&1 || { echo "Error: Drive $TIME_MACHINE_EXT_DRIVE_NAME not mounted! Run aborted." >&2; exit 1; }
-until mount | grep -iq " on /Volumes/$TIME_MACHINE_EXT_DRIVE_NAME "; do sleep 2; done
+# Wait if external drive for backup is not plugged in (skips STAGE 5 after MOUNT_TIMEOUT_SECS):
+# POLICY: Use until mount which loops to avoid hard exit after "not mounted! Run aborted." error.
+if wait_for_mount "$TIME_MACHINE_EXT_DRIVE_NAME"; then
 
 ### 
 
@@ -76,29 +131,36 @@ tmutil startbackup --block
    # Total copied: 6033.01 MB (6326071296 bytes)
    # Avg speed:    4503.65 MB/min (78706961 bytes/sec)
    # TODO: Save above Time Machine output statistics
+else
+  echo "Skipped STAGE 5: $TIME_MACHINE_EXT_DRIVE_NAME was not mounted."
+fi
 
 
 echo -e "\n#### STAGE 6. Turn wifi back on:"
 networksetup -setairportpower "$WIFI_IF" on
+WIFI_TURNED_OFF=0
 
 
 echo -e "\n#### STAGE 7. Eject $TIME_MACHINE_EXT_DRIVE_NAME:"
-if [ -d "$TIME_MACHINE_EXT_DRIVE_NAME" ]; then  # currently mounted
+if mount | grep -iq " on /Volumes/$TIME_MACHINE_EXT_DRIVE_NAME "; then  # currently mounted
    if ! diskutil eject "$TIME_MACHINE_EXT_DRIVE_NAME"; then
       echo "Failed to eject $TIME_MACHINE_EXT_DRIVE_NAME. Make sure no files or apps are currently using it."
-      lsof +D "$TIME_MACHINE_EXT_DRIVE_NAME"
-      exit 1
+      lsof +D "/Volumes/$TIME_MACHINE_EXT_DRIVE_NAME"
+      echo "Continuing without ejecting $TIME_MACHINE_EXT_DRIVE_NAME."
    else
       # RESPONSE: Disk /Volumes/64GB ejected
       echo "$TIME_MACHINE_EXT_DRIVE_NAME is safe to unplug."
    fi
+else
+  echo "$TIME_MACHINE_EXT_DRIVE_NAME is not mounted; nothing to eject."
 fi
 
 
 echo -e "\n#### STAGE 8. USB drive $USB_EXT_DRIVE_NAME is mounted for Ensure Files Backup:"
-# Wait if external drive for backup is not plugged in:
-diskutil info "/Volumes/$USB_EXT_DRIVE_NAME" >/dev/null 2>&1 || { echo "Error: Drive \"$USB_EXT_DRIVE_NAME\" not mounted! Run aborted." >&2; exit 1; }
-until mount | grep -iq " on /Volumes/$USB_EXT_DRIVE_NAME "; do sleep 2; done
+# Wait if external drive for backup is not plugged in (skips STAGES 9-11 after MOUNT_TIMEOUT_SECS):
+# POLICY: Use until mount which loops to avoid hard exit after "not mounted! Run aborted." error.
+if wait_for_mount "$USB_EXT_DRIVE_NAME"; then
+
 
 echo -e "\n#### STAGE 9. Backup browser bookmarks to USB drive \"$USB_EXT_DRIVE_NAME\":"
 
@@ -113,6 +175,9 @@ rsync -avh --ignore-existing ~/Documents/ "/Volumes/$USB_EXT_DRIVE_NAME/Document
 echo -e "\n#### STAGE 11. Backup Apple NoteStore.sqlite folder (+ attachments) in a tarball:"
 tar -czf "/Volumes/$USB_EXT_DRIVE_NAME/Backups/AppleNotes-$(date +%Y-%m-%d).tar.gz" \
     -C "$HOME/Library/Group Containers" group.com.apple.notes
+else
+  echo "Skipped STAGES 9-11: $USB_EXT_DRIVE_NAME was not mounted."
+fi
 # TODO: Confirm the archive is readable and lists:
 # tar -tzf "/Volumes/wdc6tb/Backups/AppleNotes-$(date +%Y-%m-%d).tar.gz" | head 
 
