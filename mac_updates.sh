@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 
-lastchange="26-12-28 v022 browser bookmarks backup @mac_updates.sh"
+lastchange="26-12-28 v024 npm latest @mac_updates.sh"
 echo "$lastchange"
 # Daily Backup, Update MacOS, Apple Store Apps, Homebrew utilities.
 # MIT LICENSE by Wilson Mar.
@@ -164,12 +164,13 @@ if wait_for_mount "$USB_EXT_DRIVE_NAME"; then
 
 echo -e "\n#### STAGE 9. Backup browser bookmarks to USB drive \"$USB_EXT_DRIVE_NAME\":"
 
-if [ -d "/Applications/Google Chrome.app" ] || [ -d "$HOME/Applications/Google Chrome.app" ]; then
-   echo "Google Chrome is installed. Bookmarks being saved"
-   cp ~/Library/Application\ Support/Google/Chrome/Default/Bookmarks \
-      "/Volumes/$USB_EXT_DRIVE_NAME/Chrome-Bookmarks-$(date +%Y-%m-%d).json"
+if [ -d "/Applications/Safari.app" ] || [ -d "$HOME/Applications/Safari.app" ]; then
+   echo "Safari browser is installed. Bookmarks plist being saved"
+   cp ~/Library/Safari/Bookmarks.plist \
+      "/Volumes/$USB_EXT_DRIVE_NAME/Safari-Bookmarks-$(date +%Y-%m-%d).plist"
+   # To restore a .plist backup later: Quit Safari and copy the saved file back over ~/Library/Safari/Bookmarks.plist
 else
-  echo "Google Chrome is NOT installed"
+   echo "Safari is NOT installed"
 fi
 
 if [[ -d "/Applications/Brave Browser.app" || -d "$HOME/Applications/Brave Browser.app" ]]; then
@@ -178,6 +179,14 @@ if [[ -d "/Applications/Brave Browser.app" || -d "$HOME/Applications/Brave Brows
          "/Volumes/$USB_EXT_DRIVE_NAME/brave-bookmarks-$(date +%Y-%m-%d).json"
 else
    echo "Brave Browser is NOT installed."
+fi
+
+if [ -d "/Applications/Google Chrome.app" ] || [ -d "$HOME/Applications/Google Chrome.app" ]; then
+   echo "Google Chrome is installed. Bookmarks being saved"
+   cp ~/Library/Application\ Support/Google/Chrome/Default/Bookmarks \
+      "/Volumes/$USB_EXT_DRIVE_NAME/Chrome-Bookmarks-$(date +%Y-%m-%d).json"
+else
+   echo "Google Chrome is NOT installed"
 fi
 
 if [ -d "/Applications/Firefox.app" ] || [ -d "$HOME/Applications/Firefox.app" ]; then
@@ -235,11 +244,22 @@ if command -v brew >/dev/null 2>&1; then
   brew doctor
 fi
 
+####
+
+echo -e "\n#### STAGE 16. Update NPM packages:"
+if command -v npm >/dev/null 2>&1; then
+  npm outdated -g --depth=0
+     # Package                 Current  Wanted  Latest  Location                             Depended by
+     # @coinbase/coinbase-cli    0.0.4  0.0.15  0.0.15  node_modules/@coinbase/coinbase-cli  global
+  npm install -g npm@latest --long
+     # change npm 12.2.3 => 12.2.3
+fi
+
 # TECHNIQUE: Use AppleScript:
 # osascript -e 'display notification "Wi-Fi enabled, and updates checked." with title "mac_updates"'
 
 ####
 
-echo -e "\n#### STAGE 15. Update macOS system software (type user admin password before reboot):"
+echo -e "\n#### STAGE 16. Update macOS system software (type user admin password before reboot):"
 sudo softwareupdate -i -r
 # OBSERVE: Due to reboot, lines after this will not be executed.
