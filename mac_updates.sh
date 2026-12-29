@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 
-lastchange="26-12-28 v021 report waits every 60 seconds instead of dots @mac_updates.sh"
+lastchange="26-12-28 v022 browser bookmarks backup @mac_updates.sh"
 echo "$lastchange"
 # Daily Backup, Update MacOS, Apple Store Apps, Homebrew utilities.
 # MIT LICENSE by Wilson Mar.
@@ -164,13 +164,39 @@ if wait_for_mount "$USB_EXT_DRIVE_NAME"; then
 
 echo -e "\n#### STAGE 9. Backup browser bookmarks to USB drive \"$USB_EXT_DRIVE_NAME\":"
 
-cp ~/Library/Application\ Support/Google/Chrome/Default/Bookmarks "/Volumes/$USB_EXT_DRIVE_NAME/Chrome-Bookmarks-$(date +%Y-%m-%d).json"
+if [ -d "/Applications/Google Chrome.app" ] || [ -d "$HOME/Applications/Google Chrome.app" ]; then
+   echo "Google Chrome is installed. Bookmarks being saved"
+   cp ~/Library/Application\ Support/Google/Chrome/Default/Bookmarks \
+      "/Volumes/$USB_EXT_DRIVE_NAME/Chrome-Bookmarks-$(date +%Y-%m-%d).json"
+else
+  echo "Google Chrome is NOT installed"
+fi
+
+if [[ -d "/Applications/Brave Browser.app" || -d "$HOME/Applications/Brave Browser.app" ]]; then
+   echo "Brave Browser is installed. Bookmarks being saved"
+   cp -p "$HOME/Library/Application Support/BraveSoftware/Brave-Browser/Default/Bookmarks" \
+         "/Volumes/$USB_EXT_DRIVE_NAME/brave-bookmarks-$(date +%Y-%m-%d).json"
+else
+   echo "Brave Browser is NOT installed."
+fi
+
+if [ -d "/Applications/Firefox.app" ] || [ -d "$HOME/Applications/Firefox.app" ]; then
+   echo "Firefox is installed. Bookmarks being saved"
+   PROFILE_DIR="$(find "$HOME/Library/Application Support/Firefox/Profiles" -maxdepth 1 -type d -name '*.default-release' | head -n 1)"
+   DEST="/Volumes/$USB_EXT_DRIVE_NAME/firefox-backups/places-$(date +%Y-%m-%d).sqlite"
+   mkdir -p "$(dirname "$DEST")"
+   sqlite3 "$PROFILE_DIR/places.sqlite" ".backup '$DEST'"
+else
+  echo "Firefox is NOT installed"
+fi
+
 
 echo -e "\n#### STAGE 10. Backup Desktop, Documents, Downloads, Movies, Music, Pictures, Projects:"
 rsync -avh --ignore-existing ~/Documents/ "/Volumes/$USB_EXT_DRIVE_NAME/Documents/"
    # -a (archive): Copies folders recursively while preserving permissions, symlinks, and timestamps.
    # -v (verbose) & -h (human-readable): Prints each copied file and readable sizes.
    # -n (dry run) To preview what would be copied without actually touching any files.
+
 
 echo -e "\n#### STAGE 11. Backup Apple NoteStore.sqlite folder (+ attachments) in a tarball:"
 tar -czf "/Volumes/$USB_EXT_DRIVE_NAME/Backups/AppleNotes-$(date +%Y-%m-%d).tar.gz" \
@@ -179,7 +205,7 @@ else
   echo "Skipped STAGES 9-11: $USB_EXT_DRIVE_NAME was not mounted."
 fi
 # TODO: Confirm the archive is readable and lists:
-# tar -tzf "/Volumes/wdc6tb/Backups/AppleNotes-$(date +%Y-%m-%d).tar.gz" | head 
+# tar -tzf "/Volumes/$USB_EXT_DRIVE_NAME/Backups/AppleNotes-$(date +%Y-%m-%d).tar.gz" | head 
 
 # echo -e "\n#### ? TODO: Backup GitHub: github-wilsonmar, bomonike :"
 
