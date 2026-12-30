@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 
-lastchange="26-12-28 v025 npm latest @mac_updates.sh"
+lastchange="26-12-30 v026 PERSONAL_EXT_DRIVE_NAME @mac_updates.sh"
 echo "$lastchange"
 # Daily Backup, Update MacOS, Apple Store Apps, Homebrew utilities.
 # MIT LICENSE by Wilson Mar.
@@ -43,6 +43,7 @@ trap 'exit 143' TERM
 
 # Fallbacks, used only when ~/mac-setup.env is missing or does not set a variable:
 FALLBACK_WIFI_IF="en0"
+FALLBACK_PERSONAL_EXT_DRIVE_NAME="64GB"
 FALLBACK_TIME_MACHINE_EXT_DRIVE_NAME="Extreme SSD"
 FALLBACK_USB_EXT_DRIVE_NAME="wdc6tb"
 
@@ -99,12 +100,12 @@ if [ -r "$MAC_SETUP_ENV" ]; then
   . "$MAC_SETUP_ENV"
 else
   echo "Note: $MAC_SETUP_ENV not found. Using fallback values."
+  WIFI_IF="${WIFI_IF:-$FALLBACK_WIFI_IF}"
+  TIME_MACHINE_EXT_DRIVE_NAME="${TIME_MACHINE_EXT_DRIVE_NAME:-$FALLBACK_TIME_MACHINE_EXT_DRIVE_NAME}"
+  USB_EXT_DRIVE_NAME="${USB_EXT_DRIVE_NAME:-$FALLBACK_USB_EXT_DRIVE_NAME}"
+  PERSONAL_EXT_DRIVE_NAME="${PERSONAL_EXT_DRIVE_NAME:-$FALLBACK_PERSONAL_EXT_DRIVE_NAME}"
+  echo "WIFI_IF=$WIFI_IF, TIME_MACHINE_EXT_DRIVE_NAME=$TIME_MACHINE_EXT_DRIVE_NAME, USB_EXT_DRIVE_NAME=$USB_EXT_DRIVE_NAME"
 fi
-WIFI_IF="${WIFI_IF:-$FALLBACK_WIFI_IF}"
-TIME_MACHINE_EXT_DRIVE_NAME="${TIME_MACHINE_EXT_DRIVE_NAME:-$FALLBACK_TIME_MACHINE_EXT_DRIVE_NAME}"
-USB_EXT_DRIVE_NAME="${USB_EXT_DRIVE_NAME:-$FALLBACK_USB_EXT_DRIVE_NAME}"
-echo "WIFI_IF=$WIFI_IF, TIME_MACHINE_EXT_DRIVE_NAME=$TIME_MACHINE_EXT_DRIVE_NAME, USB_EXT_DRIVE_NAME=$USB_EXT_DRIVE_NAME"
-
 
 ####
 
@@ -113,16 +114,17 @@ WIFI_TURNED_OFF=1
 networksetup -setairportpower "$WIFI_IF" off
 sleep 5
 
+echo -e "\n#### STAGE 4: TODO: Sync bookmarks across browsers - skipped."
 # echo -e "\n####  ? TODO: Use flock to stop apps running during backup:"
 
-echo -e "\n#### STAGE 4. Ensure USB drive $TIME_MACHINE_EXT_DRIVE_NAME is mounted for Time Machine Backup:"
+echo -e "\n#### STAGE 5. Ensure USB drive $TIME_MACHINE_EXT_DRIVE_NAME is mounted for Time Machine Backup:"
 # Wait if external drive for backup is not plugged in (skips STAGE 5 after MOUNT_TIMEOUT_SECS):
 # POLICY: Use until mount which loops to avoid hard exit after "not mounted! Run aborted." error.
 if wait_for_mount "$TIME_MACHINE_EXT_DRIVE_NAME"; then
 
 ### 
 
-echo -e "\n#### STAGE 5. Backup using Apple Time Machine app and block until it finishes:"
+echo -e "\n#### STAGE 6. Backup using Apple Time Machine app and block until it finishes:"
    # using tmutil that comes with macOS:
    # Check configured backup destinations:
 tmutil destinationinfo
@@ -132,16 +134,16 @@ tmutil startbackup --block
    # Avg speed:    4503.65 MB/min (78706961 bytes/sec)
    # TODO: Save above Time Machine output statistics
 else
-  echo "Skipped STAGE 5: $TIME_MACHINE_EXT_DRIVE_NAME was not mounted."
+  echo "#### STAGE 6 Skipped: $TIME_MACHINE_EXT_DRIVE_NAME was not mounted."
 fi
 
 
-echo -e "\n#### STAGE 6. Turn wifi back on:"
+echo -e "\n#### STAGE 7. Turn wifi back on:"
 networksetup -setairportpower "$WIFI_IF" on
 WIFI_TURNED_OFF=0
 
 
-echo -e "\n#### STAGE 7. Eject $TIME_MACHINE_EXT_DRIVE_NAME:"
+echo -e "\n#### STAGE 8. Eject $TIME_MACHINE_EXT_DRIVE_NAME:"
 if mount | grep -iq " on /Volumes/$TIME_MACHINE_EXT_DRIVE_NAME "; then  # currently mounted
    if ! diskutil eject "$TIME_MACHINE_EXT_DRIVE_NAME"; then
       echo "Failed to eject $TIME_MACHINE_EXT_DRIVE_NAME. Make sure no files or apps are currently using it."
@@ -156,48 +158,10 @@ else
 fi
 
 
-echo -e "\n#### STAGE 8. USB drive $USB_EXT_DRIVE_NAME is mounted for Ensure Files Backup:"
+echo -e "\n#### STAGE 9. USB drive $USB_EXT_DRIVE_NAME is mounted to ensure Files Backup:"
 # Wait if external drive for backup is not plugged in (skips STAGES 9-11 after MOUNT_TIMEOUT_SECS):
 # POLICY: Use until mount which loops to avoid hard exit after "not mounted! Run aborted." error.
 if wait_for_mount "$USB_EXT_DRIVE_NAME"; then
-
-
-echo -e "\n#### STAGE 9. Backup browser bookmarks to USB drive \"$USB_EXT_DRIVE_NAME\":"
-
-if [ -d "/Applications/Safari.app" ] || [ -d "$HOME/Applications/Safari.app" ]; then
-   echo "Safari browser is installed. Bookmarks plist being saved"
-   cp ~/Library/Safari/Bookmarks.plist \
-      "/Volumes/$USB_EXT_DRIVE_NAME/Safari-Bookmarks-$(date +%Y-%m-%d).plist"
-   # To restore a .plist backup later: Quit Safari and copy the saved file back over ~/Library/Safari/Bookmarks.plist
-else
-   echo "Safari is NOT installed"
-fi
-
-if [[ -d "/Applications/Brave Browser.app" || -d "$HOME/Applications/Brave Browser.app" ]]; then
-   echo "Brave Browser is installed. Bookmarks being saved"
-   cp -p "$HOME/Library/Application Support/BraveSoftware/Brave-Browser/Default/Bookmarks" \
-         "/Volumes/$USB_EXT_DRIVE_NAME/brave-bookmarks-$(date +%Y-%m-%d).json"
-else
-   echo "Brave Browser is NOT installed."
-fi
-
-if [ -d "/Applications/Google Chrome.app" ] || [ -d "$HOME/Applications/Google Chrome.app" ]; then
-   echo "Google Chrome is installed. Bookmarks being saved"
-   cp ~/Library/Application\ Support/Google/Chrome/Default/Bookmarks \
-      "/Volumes/$USB_EXT_DRIVE_NAME/Chrome-Bookmarks-$(date +%Y-%m-%d).json"
-else
-   echo "Google Chrome is NOT installed"
-fi
-
-if [ -d "/Applications/Firefox.app" ] || [ -d "$HOME/Applications/Firefox.app" ]; then
-   echo "Firefox is installed. Bookmarks being saved"
-   PROFILE_DIR="$(find "$HOME/Library/Application Support/Firefox/Profiles" -maxdepth 1 -type d -name '*.default-release' | head -n 1)"
-   DEST="/Volumes/$USB_EXT_DRIVE_NAME/firefox-backups/places-$(date +%Y-%m-%d).sqlite"
-   mkdir -p "$(dirname "$DEST")"
-   sqlite3 "$PROFILE_DIR/places.sqlite" ".backup '$DEST'"
-else
-  echo "Firefox is NOT installed"
-fi
 
 
 echo -e "\n#### STAGE 10. Backup Desktop, Documents, Downloads, Movies, Music, Pictures, Projects:"
@@ -242,6 +206,8 @@ if command -v brew >/dev/null 2>&1; then
   # TECHNIQUE: Automatically reply yes when requested:
   yes | brew upgrade
   brew doctor
+  # POLICY: Detect brews that have known vulnerabilities:
+  brew vulns   # --list-skipped
 fi
 
 ####
